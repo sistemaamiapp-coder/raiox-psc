@@ -7,6 +7,14 @@
 <meta name="description" content="Sistema de registro de exames de raio-x com numeração sequencial mensal, controle de período 07:00–07:00 e relatórios em PDF e Excel.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0e13'/%3E%3Cpath d='M4 17h5l2.5-7 4.5 14 3.5-9 1.8 2h6.7' fill='none' stroke='%2300f0ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
+<!-- Banco central: cole aqui o link do Apps Script (termina em /exec). Estando vazio,
+     cada computador salva sozinho ate o link ser conectado na bolha "Banco central". -->
+<script>
+window.RaioXConfig = {
+  sheetsUrl: "",
+  token: "psc-raiox-2026"
+};
+</script>
 </head>
 <body>
 <div class="starfield" aria-hidden="true"></div>
@@ -14,9 +22,10 @@
 <header class="topbar">
   <div class="container topbar-inner">
     <img class="brand-logo" src="assets/logo.png" alt="Prefeitura de São Gonçalo · PSC — Pronto Socorro Central Dr. Armando Gomes de Sá Couto">
-    <div class="brand-text">
+    <div class="brand-text" id="brandText">
       <h1>Sistema de Exames de Raio-X</h1>
       <p class="eyebrow">Digital Lightbox · Precisão Diagnóstica</p>
+      <span class="sync-chip" id="syncChip" data-state="off"><span class="dot"></span><span>Verificando</span></span>
     </div>
     <button type="button" class="btn btn-amber btn-reset" id="btnResetSeq">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36M3 4v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -108,7 +117,7 @@
           <textarea id="notes" name="notes" rows="2" placeholder="Adicione observações sobre o exame"></textarea>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">Registrar Exame</button>
+        <button type="submit" class="btn btn-primary btn-block" id="submitBtn">Registrar Exame</button>
       </form>
     </section>
 
@@ -344,6 +353,7 @@
 <script src="assets/vendor/jspdf.umd.min.js"></script>
 <script src="assets/vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="assets/vendor/xlsx.full.min.js"></script>
+<script src="api.js"></script>
 <script src="app.js"></script>
 <script>
 (function () {

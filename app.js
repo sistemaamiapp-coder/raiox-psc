@@ -3,6 +3,8 @@
    - Numeração sequencial por mês (zera na virada do mês)
    - Período operacional de 07:00 às 07:00 do dia seguinte
    - Relatórios em PDF e Excel (dia, intervalo e mês)
+   - Registros gravados na planilha central (nenhum computador
+     sozinho é capaz de perder um exame)
    ============================================================ */
 (() => {
   'use strict';
@@ -162,6 +164,139 @@
   function saveConfig() {
     try { localStorage.setItem(CFG_KEY, JSON.stringify(config)); } catch (err) { /* ignore */ }
   }
+
+  /* ---------------- banco central ---------------- */
+  const remote = { on: false, phase: 'carregando', lastOk: null, error: null };
+  const DATA_EVENT = 'raiox:data';
+  const remoteState = () => (window.RaioXSync && window.RaioXSync.sync) || null;
+
+  function remoteReady() {
+    const state = remoteState();
+    return !!(state && state.enabled);
+  }
+
+  function markRemoteOffline(message) {
+    if (remote.on) {
+      remote.on = false;
+      toast(message, 'warn');
+    }
+    renderSyncChip();
+  }
+
+  function adoptRemoteList(list) {
+    if (!Array.isArray(list)) return false;
+    const incoming = list.map(item => Object.assign({}, item, {
+      exams: Array.isArray(item.exams) ? item.exams.map(ex => Object.assign({}, ex)) : []
+    }));
+    const changed = JSON.stringify(incoming) !== JSON.stringify(records);
+    records = incoming;
+    remote.on = true;
+    remote.phase = 'ao-vivo';
+    remote.error = null;
+    remote.lastOk = Date.now();
+    renderSyncChip();
+    renderNextSeq();
+    return changed;
+  }
+
+  async function loadRemote(options) {
+    const settings = options || {};
+    if (!remoteReady()) {
+      remote.on = false;
+      remote.phase = 'local';
+      renderSyncChip();
+      renderNextSeq();
+      return { ok: false, changed: false };
+    }
+    if (!settings.silent) remote.phase = 'sincronizando';
+    renderSyncChip();
+    const wasOn = remote.on;
+    const result = await window.RaioXSync.refresh();
+    if (result.ok) {
+      const changed = adoptRemoteList(result.records);
+      if (!wasOn && remote.on) toast('Conexão com a planilha central restabelecida.');
+      if (changed) renderAll();
+      return { ok: true, changed: true };
+    }
+    remote.error = result.error;
+    markRemoteOffline('Sem conexão com a planilha central. Os lançamentos ficam guardados neste computador e enviam sozinhos.');
+    return { ok: false, changed: false };
+  }
+
+  async function commitRemote(action) {
+    if (!remoteReady()) {
+      saveRecords();
+      return true;
+    }
+    if (!remote.on) {
+      toast('Sem conexão com a planilha central. Conclua o lançamento em um computador conectado.', 'warn');
+      return false;
+    }
+    try {
+      await action();
+      const result = await loadRemote({ silent: true });
+      if (!result.ok) return false;
+      if (result.changed) renderAll();
+      return true;
+    } catch (err) {
+      markRemoteOffline('A planilha central não respondeu. Nada foi alterado, tente novamente.');
+      return false;
+    }
+  }
+
+  async function addRecord(draft) {
+    if (!remoteReady()) {
+      const local = Object.assign({}, draft, { seq: nextSeqFor(monthOf(draft.date)) });
+      records.push(local);
+      bumpSeq(monthOf(local.date), local.seq);
+      saveRecords();
+      return local;
+    }
+    let saved = null;
+    try {
+      saved = await window.RaioXSync.create(draft);
+    } catch (err) {
+      saved = null;
+    }
+    if (saved) {
+      records.push(saved);
+      saveRecords();
+      await silentReload();
+      return saved;
+    }
+    const fallback = Object.assign({}, draft, { id: draft.id || uid(), seq: null });
+    records.push(fallback);
+    bumpSeq(monthOf(fallback.date), 0);
+    saveRecords();
+    markRemoteOffline('Sem conexão: o exame ficou na fila deste computador e será enviado sozinho quando a internet voltar.');
+    return fallback;
+  }
+
+  function mergeRemoteRecord(record) {
+    if (!record || !record.id) return;
+    const index = records.findIndex(item => item.id === record.id);
+    if (index >= 0) records[index] = record;
+    else records.push(record);
+    saveRecords();
+  }
+
+  function dropRemoteRecord(id) {
+    records = records.filter(item => item.id !== id);
+    saveRecords();
+  }
+
+  async function silentReload() {
+    if (!remote.on) return;
+    const result = await window.RaioXSync.refresh();
+    if (!result.ok) return;
+    if (adoptRemoteList(result.records)) renderAll();
+  }
+
+  window.addEventListener(DATA_EVENT, e => {
+    const detail = e.detail || {};
+    if (!detail.ok) return;
+    if (adoptRemoteList(detail.records)) renderAll();
+  });
 
   /* ---------------- period helpers ---------------- */
   function recordTs(record) {
@@ -404,12 +539,33 @@
     el.innerHTML = techs.map(t => `<span class="chip">${esc(t)}</span>`).join('');
   }
 
+  function remoteSeqFor(month) {
+    const used = new Set(records.filter(r => monthOf(r.date) === month).map(r => r.seq));
+    let seq = 1;
+    while (used.has(seq)) seq++;
+    return seq;
+  }
+
   function renderNextSeq() {
     const date = $('#examDate').value || todayISO();
     const month = monthOf(date);
-    const seq = nextSeqFor(month);
-    $('#nextSeq').textContent = `#${seq}`;
-    $('#nextSeq').parentElement.title = `Próximo número de ${monthLabel(month)}`;
+    const el = $('#nextSeq');
+    if (!el) return;
+    if (!remoteReady()) {
+      el.textContent = `#${nextSeqFor(month)}`;
+      el.parentElement.title = 'Número contado apenas neste computador. Clique na bolha de sincronização para conectar a planilha central.';
+      return;
+    }
+    if (!remote.on) {
+      el.textContent = remote.phase === 'carregando' ? '…' : '—';
+      el.parentElement.title = remote.phase === 'carregando'
+        ? 'Consultando a planilha central...'
+        : 'A planilha central não respondeu agora; o número sai no momento do cadastro';
+      return;
+    }
+    const seq = remoteSeqFor(month);
+    el.textContent = `#${seq}`;
+    el.parentElement.title = `Próximo número de ${monthLabel(month)} segundo a planilha central`;
   }
 
   function renderFormTime() {
@@ -491,7 +647,7 @@
     return `
       <article class="record">
         <div class="record-top">
-          <span class="rec-seq">${r.seq}</span>
+          <span class="rec-seq${r.seq == null ? ' is-queued' : ''}"${r.seq == null ? ' title="Aguardando envio para a planilha central"' : ''}>${r.seq == null ? '···' : r.seq}</span>
           <div class="rec-main">
             <h3 class="rec-name">${esc(r.patient)}</h3>
             <div class="badges">
@@ -585,22 +741,23 @@
     return ok;
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!validateForm()) {
       toast('Preencha os campos obrigatórios e selecione o tipo de cada exame.', 'warn');
       return;
     }
 
+    const button = $('#submitBtn');
+    if (button) button.disabled = true;
+
     const date = $('#examDate').value;
     const time = nowHM();
     const month = monthOf(date);
-    const seq = nextSeqFor(month);
     const exams = $$('#examRows select').map(sel => ({ id: uid(), type: sel.value, time }));
 
-    const record = {
+    const draft = {
       id: uid(),
-      seq,
       date,
       time,
       bam: $('#bam').value.trim(),
@@ -611,16 +768,22 @@
       exams
     };
 
-    records.push(record);
-    bumpSeq(month, seq);
-    config.lastTech = record.technician;
+    const saved = await addRecord(draft);
+
+    config.lastTech = draft.technician;
     config.lastPatientType = ui.patientType;
     saveConfig();
-    saveRecords();
+    if (saved && !remote.on) bumpSeq(month, saved.seq || 0);
 
     resetForm();
     renderAll();
-    toast(`Exame #${seq} registrado para ${record.patient.split(' ')[0]}.`);
+    if (button) button.disabled = false;
+
+    if (remote.on) {
+      toast(`Exame #${saved.seq} gravado na planilha central (${saved.patient.split(' ')[0]}).`);
+    } else {
+      toast(`Exame de ${saved.patient.split(' ')[0]} na fila: será enviado com o número quando a planilha responder.`);
+    }
   }
 
   /* ---------------- edit / delete ---------------- */
@@ -744,25 +907,35 @@
         return { id: v.id || uid(), type: v.type, time: existing ? existing.time : now };
       });
 
-      r.technician = tech.toLocaleUpperCase('pt-BR');
-      r.date = date;
-      r.bam = bam;
-      r.patient = patient.toLocaleUpperCase('pt-BR');
-      r.patientType = ptype;
-      r.notes = $('#eNotes', modal).value.trim();
-      r.exams = newExams;
+      const seq = r.seq;
+      const next = Object.assign({}, r, {
+        technician: tech.toLocaleUpperCase('pt-BR'),
+        date,
+        bam,
+        patient: patient.toLocaleUpperCase('pt-BR'),
+        patientType: ptype,
+        notes: $('#eNotes', modal).value.trim(),
+        exams: newExams
+      });
       config.lastPatientType = ptype;
       saveConfig();
-      saveRecords();
-      closeModal();
-      renderAll();
-      toast(`Registro #${r.seq} atualizado.`);
+
+      $('#editSave', modal).disabled = true;
+      commitRemote(() => window.RaioXSync.update(next)).then(ok => {
+        $('#editSave', modal).disabled = false;
+        if (!ok) return;
+        mergeRemoteRecord(next);
+        closeModal();
+        renderAll();
+        toast(`Registro #${seq} atualizado na planilha central.`);
+      });
     });
   }
 
   function confirmDeleteRecord(id) {
     const r = records.find(item => item.id === id);
     if (!r) return;
+    const seq = r.seq;
     confirmDialog({
       eyebrow: `Registro #${r.seq}`,
       title: 'Excluir Registro',
@@ -770,10 +943,12 @@
       warning: 'Esta ação não pode ser desfeita. O número sequencial será liberado e reutilizado automaticamente pelo próximo registro.',
       confirmLabel: 'Excluir Registro',
       onConfirm: () => {
-        records = records.filter(item => item.id !== id);
-        saveRecords();
-        renderAll();
-        toast(`Registro #${r.seq} excluído.`);
+        commitRemote(() => window.RaioXSync.remove(id)).then(ok => {
+          if (!ok) return;
+          dropRemoteRecord(id);
+          renderAll();
+          toast(`Registro #${seq} excluído. O número volta a ficar livre na planilha.`);
+        });
       }
     });
   }
@@ -790,10 +965,13 @@
       warning: 'O registro continuará existindo com os demais exames.',
       confirmLabel: 'Excluir Exame',
       onConfirm: () => {
-        r.exams = r.exams.filter(ex => ex.id !== examId);
-        saveRecords();
-        renderAll();
-        toast('Exame removido do registro.');
+        commitRemote(() => window.RaioXSync.removeExam(recordId, examId)).then(ok => {
+          if (!ok) return;
+          r.exams = r.exams.filter(ex => ex.id !== examId);
+          saveRecords();
+          renderAll();
+          toast('Exame removido do registro na planilha central.');
+        });
       }
     });
   }
@@ -912,7 +1090,7 @@
       const times = Array.from(new Set(r.exams.map(ex => ex.time).filter(Boolean)));
 
       rows.push({
-        seq: r.seq,
+        seq: r.seq == null ? 'fila' : r.seq,
         date: brDate(r.date),
         time: times.join(', '),
         bam: r.bam,
@@ -1633,6 +1811,114 @@
     renderRecords();
     renderReportNotes();
     renderCharts();
+    renderSyncChip();
+  }
+
+  function setSyncChip(state, text) {
+    const chip = $('#syncChip');
+    if (!chip) return;
+    chip.dataset.state = state;
+    chip.innerHTML = `<span class="dot"></span><span>${esc(text)}</span>`;
+    const parts = [];
+    if (remote.lastOk) {
+      parts.push(`sincronizado ${new Date(remote.lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
+    }
+    if (remote.error) parts.push(`última falha: ${remote.error}`);
+    if (state === 'off') {
+      chip.title = 'Os exames ficam salvos apenas neste computador. Clique para conectar a planilha central.';
+      return;
+    }
+    chip.title = parts.length ? parts.join(' · ') : 'Verificando a conexão com a planilha central';
+  }
+
+  function relTime(value) {
+    if (!value) return '—';
+    const seconds = Math.max(0, Math.round((Date.now() - value) / 1000));
+    if (seconds < 50) return 'agora';
+    if (seconds < 90) return 'há 1 min';
+    if (seconds < 3300) return `há ${Math.round(seconds / 60)} min`;
+    if (seconds < 7200) return 'há 1 h';
+    return `há ${Math.round(seconds / 3600)} h`;
+  }
+
+  function openConnectionModal() {
+    const state = remoteState();
+    const currentUrl = (state && state.url && state.enabled) ? state.url : '';
+    openModal(`
+      <div class="modal-backdrop">
+        <div class="modal" role="dialog" aria-modal="true">
+          <div class="modal-head">
+            <div>
+              <p class="eyebrow accent">Banco central</p>
+              <h3>Conectar à planilha</h3>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Fechar">${ICONS.x}</button>
+          </div>
+          <p class="modal-text">Cole aqui o endereço que o Google Apps Script mostra em <strong>Implantar &gt; App da Web</strong> (termina em <code>/exec</code>). Este computador passa a gravar e ler os exames na planilha, junto com os demais.</p>
+          <div class="field">
+            <label for="connUrl">Endereço da planilha</label>
+            <input id="connUrl" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" value="${esc(currentUrl)}">
+          </div>
+          <div class="field">
+            <label for="connToken">Chave do sistema</label>
+            <input id="connToken" type="text" placeholder="psc-raiox-2026" value="${esc(defaultToken())}">
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" id="connForget" title="Este computador volta a salvar só nele mesmo; os demais continuam na planilha.">Desconectar</button>
+            <button type="button" class="btn btn-primary" id="connSave">Conectar</button>
+          </div>
+        </div>
+      </div>
+    `);
+    const modal = $('#modalRoot .modal');
+    $('#connSave', modal).addEventListener('click', () => {
+      const result = window.RaioXSync.setConnection($('#connUrl', modal).value, $('#connToken', modal).value);
+      if (!result.ok) {
+        $('#connUrl', modal).classList.add('invalid');
+        toast(result.error, 'warn');
+        return;
+      }
+      toast('Conectando à planilha...');
+      location.reload();
+    });
+    $('#connForget', modal).addEventListener('click', () => {
+      window.RaioXSync.clearConnection();
+      location.reload();
+    });
+  }
+
+  function defaultToken() {
+    return (typeof RaioXConfig !== 'undefined' && RaioXConfig.token) || 'psc-raiox-2026';
+  }
+
+  function renderSyncChip() {
+    if (!remoteReady()) {
+      setSyncChip('off', 'Modo neste navegador');
+      return;
+    }
+    const state = remoteState();
+    const pending = state.pending || window.RaioXSync.pendingCount();
+    if (pending > 0 && remote.on) {
+      setSyncChip('queue', `Planilha central · ${plural(pending, 'envio', 'envios')} pendente`);
+      return;
+    }
+    if (pending > 0) {
+      setSyncChip('queue', `${plural(pending, 'envio', 'envios')} na fila`);
+      return;
+    }
+    if (remote.phase === 'carregando') {
+      setSyncChip('sync', 'Conectando à planilha');
+      return;
+    }
+    if (remote.phase === 'sincronizando') {
+      setSyncChip('sync', 'Sincronizando');
+      return;
+    }
+    if (!remote.on) {
+      setSyncChip('error', 'Sem conexão com a planilha');
+      return;
+    }
+    setSyncChip('online', `Planilha central · ${relTime(remote.lastOk)}`);
   }
 
   /* ---------------- events ---------------- */
@@ -1662,17 +1948,21 @@
     $('#btnResetSeq').addEventListener('click', () => {
       const targetMonth = monthOf($('#examDate').value || todayISO());
       const label = monthLabelCap(targetMonth);
+      const upcoming = remote.on ? remoteSeqFor(targetMonth) : (Number(config.seqCounters[targetMonth]) || 1);
       confirmDialog({
         eyebrow: 'Numeração sequencial',
         title: 'Zerar Sequencial',
-        message: `O próximo exame registrado em <strong>${label}</strong> receberá o número <strong>#1</strong>.`,
-        warning: 'Os registros já lançados permanecem com os números atuais. A numeração mensal recomeça a partir do próximo lançamento.',
+        message: `A contagem de <strong>${label}</strong> recomeça: o próximo exame registrado receberá o número <strong>#${upcoming}</strong>.`,
+        warning: 'Os registros já lançados permanecem com os números atuais, então a numeração retoma no primeiro número livre do mês.',
         confirmLabel: 'Zerar Sequencial',
         onConfirm: () => {
           config.seqCounters[targetMonth] = 1;
           saveConfig();
-          renderNextSeq();
-          toast(`Sequencial de ${label} zerado. Próximo exame: #1.`);
+          commitRemote(() => window.RaioXSync.reset(targetMonth)).then(ok => {
+            if (!ok) return;
+            renderNextSeq();
+            toast(`Sequencial de ${label} zerado na planilha central.`);
+          });
         }
       });
     });
@@ -1727,6 +2017,15 @@
         renderNextSeq();
       }
     });
+
+    window.addEventListener('raiox:sync-state', renderSyncChip);
+    const chip = $('#syncChip');
+    if (chip) chip.addEventListener('click', openConnectionModal);
+    window.addEventListener('focus', () => {
+      if (remote.on) loadRemote({ silent: true });
+    });
+
+    setInterval(renderSyncChip, 20000);
   }
 
   /* ---------------- init ---------------- */
@@ -1751,6 +2050,23 @@
     setupExamEditor($('#examRows'), []);
     bindEvents();
     renderAll();
+
+    if (window.RaioXSync && window.RaioXSync.sync.enabled) {
+      window.RaioXSync.start();
+      window.RaioXSync.harvestLocal().then(uploaded => {
+        if (uploaded) toast(`${plural(uploaded, 'exame', 'exames')} deste computador enviados para a planilha central.`);
+        return loadRemote({ silent: true });
+      }).then(result => {
+        if (!result.ok) renderAll();
+      });
+      setInterval(() => {
+        if (document.visibilityState === 'visible') loadRemote({ silent: true });
+      }, 180000);
+    } else {
+      remote.phase = 'local';
+      renderSyncChip();
+      renderNextSeq();
+    }
 
     setInterval(renderFormTime, 30000);
 
