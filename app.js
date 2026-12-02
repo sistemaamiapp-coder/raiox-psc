@@ -1912,8 +1912,8 @@
       // NÃO cai aqui — o Google responde 404 sem liberar a leitura cross-origin, e o
       // navegador chama isso de "Failed to fetch" (medido no host real em 2026-12-02).
       if (remote.kind === 'implantacao') {
-        setSyncChip('error', 'Implantação não respondeu',
-          `O endereço abriu, mas respondeu como página e não como planilha. Abra script.google.com > Implantar > Gerenciar implantações e confira se "Quem pode acessar" está como "Qualquer pessoa".\nÚltima falha: ${remote.error || 'sem resposta'}`);
+        setSyncChip('error', 'Endereço não respondeu como planilha',
+          `O endereço abriu e respondeu, mas não é o script da planilha: costuma ser o link do editor (script.google.com/d/…) ou o /exec de outro script. Copie a URL da tela Implantar > Gerenciar implantações, que termina em /exec.\nÚltima falha: ${remote.error || 'sem resposta'}`);
         return;
       }
       setSyncChip('error', 'Sem conexão com a planilha',
