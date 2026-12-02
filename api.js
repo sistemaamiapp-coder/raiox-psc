@@ -81,10 +81,22 @@
         // primeiro pedido impossível e nada mais sobe naquele computador.
         const rejected = new Error(data.error);
         rejected.retryable = false;
+        rejected.kind = 'recusa';
         throw rejected;
       }
-      throw new Error(response.ok ? 'resposta inválida da planilha' : `erro ${response.status} da planilha`);
-    })).finally(() => {
+      // Corpo que não é JSON: o endereço abriu mas não é um script respondendo
+      // (implantação apagada devolve 404 em texto, acesso restrito devolve a
+      // página de login). Não é cabo solto, e chamar de "sem conexão" manda o
+      // técnico olhar a rede em vez da tela "Implantar".
+      const errado = new Error(response.ok ? 'resposta inválida da planilha' : `erro ${response.status} da planilha`);
+      errado.kind = 'implantacao';
+      throw errado;
+    })).catch(err => {
+      // Sem tipo aqui é o navegador dizendo que não chegou resposta nenhuma: cabo,
+      // wi-fi, DNS. É a única falha que merece o rótulo de "sem conexão".
+      if (err && !err.kind) err.kind = 'rede';
+      throw err;
+    }).finally(() => {
       clearTimeout(timer);
     });
   }
@@ -216,7 +228,11 @@
       sync.pending = loadQueue().length;
       if (!settings.background) notify();
       return { ok: true, records: list, device: data.device || sync.device };
-    }, err => ({ ok: false, error: err && err.message ? err.message : 'falha na planilha' }));
+    }, err => ({
+      ok: false,
+      error: err && err.message ? err.message : 'falha na planilha',
+      kind: (err && err.kind) || 'rede'
+    }));
   }
 
   function create(draft) {

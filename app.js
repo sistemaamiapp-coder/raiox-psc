@@ -166,7 +166,7 @@
   }
 
   /* ---------------- banco central ---------------- */
-  const remote = { on: false, phase: 'carregando', lastOk: null, error: null };
+  const remote = { on: false, phase: 'carregando', lastOk: null, error: null, kind: null };
   const DATA_EVENT = 'raiox:data';
   const remoteState = () => (window.RaioXSync && window.RaioXSync.sync) || null;
 
@@ -200,6 +200,7 @@
     remote.on = true;
     remote.phase = 'ao-vivo';
     remote.error = null;
+    remote.kind = null;
     remote.lastOk = Date.now();
     renderSyncChip();
     renderNextSeq();
@@ -226,6 +227,7 @@
       return { ok: true, changed: true };
     }
     remote.error = result.error;
+    remote.kind = result.kind || 'rede';
     markRemoteOffline('Sem conexão com a planilha central. Os lançamentos ficam guardados neste computador e enviam sozinhos.');
     return { ok: false, changed: false };
   }
@@ -246,6 +248,8 @@
       if (result.changed) renderAll();
       return true;
     } catch (err) {
+      remote.error = err && err.message ? String(err.message) : remote.error;
+      remote.kind = (err && err.kind) || 'rede';
       markRemoteOffline('A planilha central não respondeu. Nada foi alterado, tente novamente.');
       return false;
     }
@@ -1894,6 +1898,14 @@
       return;
     }
     if (!remote.on) {
+      // Endereços que abrem mas não são o script respondendo (implantação apagada,
+      // ou "Quem pode acessar" restrito) não são falta de rede: com o rótulo de
+      // "sem conexão" o técnico olha o cabo e o banco continua desligado.
+      if (remote.kind === 'implantacao') {
+        setSyncChip('error', 'Implantação não respondeu',
+          `O endereço abriu, mas respondeu como página e não como planilha. Abra script.google.com > Implantar > Gerenciar implantações e confira se "Quem pode acessar" está como "Qualquer pessoa".\nÚltima falha: ${remote.error || 'sem resposta'}`);
+        return;
+      }
       setSyncChip('error', 'Sem conexão com a planilha');
       return;
     }
