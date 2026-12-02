@@ -48,7 +48,7 @@ function doPost(e) {
     return respond_({ ok: false, error: 'json_invalido' }, 400);
   }
 
-  // "sem_autorizacao" e contrato com a pagina: app.js so mostra "Chave do banco não
+  // "sem_autorizacao" e contrato com a pagina: app.js so mostra "Chave da planilha não
   // bate" quando o erro vem escrito exatamente assim; renomear aqui sem trocar la faz
   // a tela culpar a rede por um problema de chave.
   if (!body.token || String(body.token) !== CONFIG.TOKEN) {

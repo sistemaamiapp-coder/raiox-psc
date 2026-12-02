@@ -1877,7 +1877,7 @@
     const state = remoteState();
     if (!remoteReady()) {
       if (state && state.configured) {
-        setSyncChip('error', 'Endereço do banco inválido',
+        setSyncChip('error', 'Endereço da planilha inválido',
           `Lido: ${state.configured}\nEsperado: https://script.google.com/macros/s/<codigo>/exec, com /a/<dominio>/ antes de /macros quando a conta é de empresa.`);
         return;
       }
@@ -1902,17 +1902,17 @@
       return;
     }
     if (!remote.on) {
-      // A planilha respondeu e recusou a chave: o banco esta vivo, o script publicado
+      // A planilha respondeu e recusou a chave: ela esta viva, o script publicado
       // tem outro token. O Apps Script devolve isso como HTTP 200 com ok:false, entao
       // sem este rotulo a tela diria "sem conexao" e ninguem olharia a chave.
       if (remote.error === 'sem_autorizacao') {
-        setSyncChip('error', 'Chave do banco não bate',
-          `O banco respondeu e recusou a chave deste computador. Confira se o token do index.html é o mesmo CONFIG.TOKEN do script da planilha; se o script foi editado, é preciso publicar a implantação de novo.\nÚltima falha: ${remote.error}`);
+        setSyncChip('error', 'Chave da planilha não bate',
+          `A planilha respondeu e recusou a chave deste computador. Confira se o token do index.html é o mesmo CONFIG.TOKEN do script da planilha; se o script foi editado, é preciso publicar a implantação de novo.\nÚltima falha: ${remote.error}`);
         return;
       }
       // Endereços que abrem e respondem de fora do JSON do Apps Script (uma página
       // no lugar do script) não são falta de rede: com o rótulo de "sem conexão" o
-      // técnico olha o cabo e o banco continua desligado. Um "/exec" que não existe
+      // técnico olha o cabo e a planilha continua desligada. Um "/exec" que não existe
       // NÃO cai aqui — o Google responde sem liberar a leitura cross-origin (medido
       // 404 text/html sem o cabeçalho, e o que decide o ramo é justamente a falta
       // dele, não o código devolvido), e o navegador chama isso de "Failed to fetch".
@@ -1922,7 +1922,7 @@
         return;
       }
       setSyncChip('error', 'Sem conexão com a planilha',
-        `Pode ser a rede deste computador ou o endereço do banco: um "/exec" que não existe, ou uma implantação cujo "Quem pode acessar" não é "Qualquer pessoa", chega exatamente assim — o Google responde sem liberar a leitura para a página.\nO que for lançado fica guardado neste computador e envia sozinho quando a planilha responder.\n${remote.lastOk ? `Sincronizado ${new Date(remote.lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ` : ''}Detalhe técnico: ${remote.error || 'sem resposta'}`);
+        `Pode ser a rede deste computador ou o endereço da planilha: um "/exec" que não existe, ou uma implantação cujo "Quem pode acessar" não é "Qualquer pessoa", chega exatamente assim — o Google responde sem liberar a leitura para a página.\nO que for lançado fica guardado neste computador e envia sozinho quando a planilha responder.\n${remote.lastOk ? `Sincronizado ${new Date(remote.lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ` : ''}Detalhe técnico: ${remote.error || 'sem resposta'}`);
       return;
     }
     setSyncChip('online', `Planilha central · ${relTime(remote.lastOk)}`);
