@@ -188,6 +188,16 @@
     const incoming = list.map(item => Object.assign({}, item, {
       exams: Array.isArray(item.exams) ? item.exams.map(ex => Object.assign({}, ex)) : []
     }));
+    // A planilha ainda não tem o exame que esta mesa lançou e que está aguardando
+    // envio. Se a tela perder a linha, o técnico acha que falhou e cadastra duas
+    // vezes. Quando a fila esvazia, a linha da planilha assume com o número dela.
+    const waiting = (window.RaioXSync && typeof window.RaioXSync.queuedIds === 'function')
+      ? window.RaioXSync.queuedIds()
+      : new Set();
+    const onServer = new Set(incoming.map(item => item.id));
+    records.forEach(item => {
+      if (waiting.has(item.id) && !onServer.has(item.id)) incoming.push(item);
+    });
     const changed = JSON.stringify(incoming) !== JSON.stringify(records);
     records = incoming;
     remote.on = true;

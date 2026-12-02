@@ -261,6 +261,17 @@
     return loadQueue().length;
   }
 
+  // Os cadastros que ainda esperam envio. A tela usa isso para não esconder o
+  // exame que esta mesa lançou enquanto a planilha ainda não o recebeu.
+  function queuedIds() {
+    const ids = new Set();
+    loadQueue().forEach(item => {
+      const record = item && item.action && item.action.record;
+      if (record && record.id) ids.add(String(record.id));
+    });
+    return ids;
+  }
+
   // Registros feitos neste computador antes de conectar a planilha sobem na primeira
   // oportunidade. A planilha trata o reenvio pelo mesmo ID, então nada se duplica.
   function harvestLocal() {
@@ -319,6 +330,7 @@
     reset,
     importRecords,
     harvestLocal,
-    pendingCount
+    pendingCount,
+    queuedIds
   };
 })();
