@@ -185,6 +185,9 @@
       toast(message, 'warn');
     }
     renderSyncChip();
+    // O número vem da planilha: sem re-renderizar aqui a bolha fica vermelha e o
+    // campo continua mostrando o último número contado quando ela estava on.
+    renderNextSeq();
   }
 
   function adoptRemoteList(list) {
