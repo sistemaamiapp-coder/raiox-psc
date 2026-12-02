@@ -40,7 +40,9 @@
     // a tela diz "modo neste navegador" e ninguém desconfia do paste.
     configured: CONFIGURED,
     lastSync: null,
-    pending: 0,
+    // A fila já existia antes desta aba abrir. O campo não pode nascer zerado:
+    // quem lê `sync.pending` direto veria "nada pendente" numa mesa com fila.
+    pending: loadQueue().length,
     inflight: false,
     device: 'Computador'
   };
