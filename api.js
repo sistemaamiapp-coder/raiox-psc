@@ -86,10 +86,11 @@
         rejected.kind = 'recusa';
         throw rejected;
       }
-      // Corpo que não é JSON: o endereço abriu mas não é um script respondendo
-      // (implantação apagada devolve 404 em texto, acesso restrito devolve a
-      // página de login). Não é cabo solto, e chamar de "sem conexão" manda o
-      // técnico olhar a rede em vez da tela "Implantar".
+      // Corpo que não é JSON: o endereço abriu e pôde ser lido, mas não é um script
+      // respondendo. Não é cabo solto, e chamar de "sem conexão" manda o técnico
+      // olhar a rede em vez da tela "Implantar". Só chega aqui o que o navegador
+      // consegue ler: os 404 e telas de login do Google vêm sem liberar leitura
+      // cross-origin e caem no ramo de rede logo abaixo.
       const errado = new Error(response.ok ? 'resposta inválida da planilha' : `erro ${response.status} da planilha`);
       errado.kind = 'implantacao';
       throw errado;

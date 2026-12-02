@@ -1906,15 +1906,18 @@
           `O banco respondeu e recusou a chave deste computador. Confira se o token do index.html é o mesmo CONFIG.TOKEN do script da planilha; se o script foi editado, é preciso publicar a implantação de novo.\nÚltima falha: ${remote.error}`);
         return;
       }
-      // Endereços que abrem mas não são o script respondendo (implantação apagada,
-      // ou "Quem pode acessar" restrito) não são falta de rede: com o rótulo de
-      // "sem conexão" o técnico olha o cabo e o banco continua desligado.
+      // Endereços que abrem e respondem de fora do JSON do Apps Script (uma página
+      // no lugar do script) não são falta de rede: com o rótulo de "sem conexão" o
+      // técnico olha o cabo e o banco continua desligado. Um "/exec" que não existe
+      // NÃO cai aqui — o Google responde 404 sem liberar a leitura cross-origin, e o
+      // navegador chama isso de "Failed to fetch" (medido no host real em 2026-12-02).
       if (remote.kind === 'implantacao') {
         setSyncChip('error', 'Implantação não respondeu',
           `O endereço abriu, mas respondeu como página e não como planilha. Abra script.google.com > Implantar > Gerenciar implantações e confira se "Quem pode acessar" está como "Qualquer pessoa".\nÚltima falha: ${remote.error || 'sem resposta'}`);
         return;
       }
-      setSyncChip('error', 'Sem conexão com a planilha');
+      setSyncChip('error', 'Sem conexão com a planilha',
+        `Pode ser a rede deste computador ou o endereço do banco: um "/exec" que não existe, ou uma implantação cujo "Quem pode acessar" não é "Qualquer pessoa", chega exatamente assim — o Google responde sem liberar a leitura para a página.\nO que for lançado fica guardado neste computador e envia sozinho quando a planilha responder.\n${remote.lastOk ? `Sincronizado ${new Date(remote.lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · ` : ''}Detalhe técnico: ${remote.error || 'sem resposta'}`);
       return;
     }
     setSyncChip('online', `Planilha central · ${relTime(remote.lastOk)}`);
