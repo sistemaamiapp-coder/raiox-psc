@@ -2,7 +2,9 @@
  * Raio-X PSC - Banco de dados na planilha Google
  * Copie este arquivo inteiro para Extensions > Apps Script da planilha,
  * troque o valor de CONFIG.TOKEN pela mesma chave que esta no index.html do
- * sistema, salve e publique como App da Web.
+ * sistema, salve e publique como App da Web. O endereco que o Google mostra
+ * depois de publicar termina em /exec: e esse endereco, junto com a opcao
+ * marcada em "Quem pode acessar", que o sistema precisa conhecer.
  *
  * A planilha passa a ser a fonte de verdade: qualquer computador que
  * abrir o sistema le e escreve nestas abas, entao apagar os dados de um
