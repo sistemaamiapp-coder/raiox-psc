@@ -67,7 +67,14 @@
       let data = null;
       try { data = JSON.parse(text); } catch (err) { data = null; }
       if (data && data.ok) return data;
-      if (data && data.error) throw new Error(data.error);
+      if (data && data.error) {
+        // "erro" que veio de dentro da planilha é resposta, não apagão: repetir a
+        // mesma ordem nunca vai passar. Sem essa marca a fila para atrás do
+        // primeiro pedido impossível e nada mais sobe naquele computador.
+        const rejected = new Error(data.error);
+        rejected.retryable = false;
+        throw rejected;
+      }
       throw new Error(response.ok ? 'resposta inválida da planilha' : `erro ${response.status} da planilha`);
     })).finally(() => {
       clearTimeout(timer);
@@ -109,6 +116,22 @@
   }
 
   /* ---------------- fila para computador sem internet ---------------- */
+  // Recusa definitiva do banco: o alvo já não existe, porque outra mesa apagou
+  // enquanto este computador estava sem rede. Repetir nunca vai passar, e guardar
+  // isso na fila trava para sempre os lançamentos seguintes. Cadastro não entra
+  // aqui de jeito nenhum — perder um exame é pior do que a fila parada. O que
+  // sobra de um registro apagado fica na aba Lixeira da planilha.
+  const DEAD_END = {
+    update: ['registro_nao_encontrado'],
+    delete: ['registro_nao_encontrado'],
+    'delete-exam': ['registro_nao_encontrado', 'exame_nao_encontrado']
+  };
+
+  function isDeadEnd(payload, err) {
+    const motivos = payload && DEAD_END[payload.action];
+    return !!err && err.retryable === false && !!motivos && motivos.indexOf(err.message) >= 0;
+  }
+
   function loadQueue() {
     try {
       const raw = localStorage.getItem(QUEUE_KEY);
@@ -125,7 +148,8 @@
     notify();
   }
 
-  function enqueue(action) {
+  function enqueue(action, err) {
+    if (isDeadEnd(action, err)) return;
     const list = loadQueue();
     list.push({ action, at: Date.now() });
     saveQueue(list);
@@ -138,11 +162,19 @@
     const step = () => {
       const list = loadQueue();
       if (!list.length) return Promise.resolve(sent);
-      return request(list[0].action).then(() => {
+      const head = list[0].action;
+      return request(head).then(() => {
         saveQueue(loadQueue().slice(1));
         sent++;
         return step();
-      }).catch(() => sent);
+      }, err => {
+        if (isDeadEnd(head, err)) {
+          // descarta só esse pedido impossível e segue com o resto da fila
+          saveQueue(loadQueue().slice(1));
+          return step();
+        }
+        return sent;
+      });
     };
     return step().then(count => {
       sync.inflight = false;
@@ -199,8 +231,8 @@
       sync.pending = loadQueue().length;
       notify();
       return toRecord(data.record);
-    }, () => {
-      enqueue({ action: 'delete-exam', id: recordId, examId });
+    }, err => {
+      enqueue({ action: 'delete-exam', id: recordId, examId }, err);
       return null;
     });
   }
@@ -210,8 +242,8 @@
       sync.pending = loadQueue().length;
       notify();
       return true;
-    }, () => {
-      enqueue({ action: 'delete', id });
+    }, err => {
+      enqueue({ action: 'delete', id }, err);
       return false;
     });
   }
