@@ -1898,6 +1898,14 @@
       return;
     }
     if (!remote.on) {
+      // A planilha respondeu e recusou a chave: o banco esta vivo, o script publicado
+      // tem outro token. O Apps Script devolve isso como HTTP 200 com ok:false, entao
+      // sem este rotulo a tela diria "sem conexao" e ninguem olharia a chave.
+      if (remote.error === 'sem_autorizacao') {
+        setSyncChip('error', 'Chave do banco não bate',
+          `O banco respondeu e recusou a chave deste computador. Confira se o token do index.html é o mesmo CONFIG.TOKEN do script da planilha; se o script foi editado, é preciso publicar a implantação de novo.\nÚltima falha: ${remote.error}`);
+        return;
+      }
       // Endereços que abrem mas não são o script respondendo (implantação apagada,
       // ou "Quem pode acessar" restrito) não são falta de rede: com o rótulo de
       // "sem conexão" o técnico olha o cabo e o banco continua desligado.
