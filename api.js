@@ -298,9 +298,11 @@
     if (!local.length) return Promise.resolve(0);
     return request({ action: 'list' }).then(data => {
       const onSheet = new Set((data.records || []).map(row => String(row.id || '')));
+      // O item da fila enrola o payload: item.action é { action: 'create', record }.
+      // Lasso, este filtro nunca casa e a colheita reenvia o que já está aguardando.
       const queued = new Set(loadQueue()
-        .filter(item => item.action === 'create' && item.record)
-        .map(item => String(item.record.id)));
+        .filter(item => item.action && item.action.action === 'create' && item.action.record)
+        .map(item => String(item.action.record.id)));
       const missing = local.map(toRecord).filter(r => r.id && !onSheet.has(r.id) && !queued.has(r.id));
       if (!missing.length) return 0;
       missing.forEach(r => enqueue({ action: 'create', record: r }));

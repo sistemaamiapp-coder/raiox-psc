@@ -275,8 +275,11 @@
   function mergeRemoteRecord(record) {
     if (!record || !record.id) return;
     const index = records.findIndex(item => item.id === record.id);
-    if (index >= 0) records[index] = record;
-    else records.push(record);
+    // Sem inserção aqui de propósito: uma linha que não está na lista não é desta
+    // tela. Inserir fantasma no espelho é gravação permanente depois, porque o
+    // harvestLocal manda para a planilha tudo que o espelho tem e o banco não tem.
+    if (index < 0) return;
+    records[index] = record;
     saveRecords();
   }
 
