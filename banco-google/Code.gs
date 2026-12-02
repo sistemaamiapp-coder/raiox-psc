@@ -9,7 +9,7 @@
  */
 
 var CONFIG = {
-  TOKEN: 'psc-raiox-2026',            // precisa ser igual ao token do index.html
+  TOKEN: '8125807b378f4d8ab2f0fd73269c4a198d66713a',  // igual ao token do index.html
   SHEET_RECORDS: 'Exames',            // aba com os registros
   SHEET_TRASH: 'Lixeira',             // aba com o que foi excluido
   SHEET_CONFIG: 'Config',             // contadores e estado
@@ -29,10 +29,15 @@ var TRASH_HEADERS = HEADERS.concat(['Removido em', 'Removido por']);
 
 /* ----------------__ BOOTSTRAP ----------------*/
 
+/**
+ * O banco so entrega registros pelo POST autenticado. Um App da Web aceita GET
+ * no mesmo endereco, e uma lista de pacientes do pronto-socorro nao pode sair
+ * de um GET aberto na barra do navegador.
+ */
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) || 'ping';
-  if (action === 'list') return respond_(listAll_());
-  return respond_({ ok: true, service: 'raiox-psc-sheet-db', time: nowIso_() });
+  if (action === 'ping') return respond_({ ok: true, service: 'raiox-psc-sheet-db', time: nowIso_() });
+  return respond_({ ok: false, error: 'leitura_so_por_post' }, 405);
 }
 
 function doPost(e) {
