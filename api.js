@@ -196,6 +196,13 @@
     const settings = options || {};
     return request({ action: 'list' }).then(data => {
       const list = (data.records || []).map(toRecord);
+      // Junta o que esta mesa lançou e a planilha ainda não recebeu antes de
+      // espelhar: assim a linha pendente sobrevive ao voto e a um F5 no meio do
+      // plantão, e não fica só remendada na tela.
+      const onSheet = new Set(list.map(row => row.id));
+      queuedRecords().forEach(row => {
+        if (!onSheet.has(row.id)) list.push(row);
+      });
       mirrorLocally(list);
       sync.lastSync = Date.now();
       sync.pending = loadQueue().length;
@@ -220,8 +227,8 @@
       sync.pending = loadQueue().length;
       notify();
       return toRecord(data.record);
-    }, () => {
-      enqueue({ action: 'update', record });
+    }, err => {
+      enqueue({ action: 'update', record }, err);
       return null;
     });
   }
@@ -261,15 +268,19 @@
     return loadQueue().length;
   }
 
-  // Os cadastros que ainda esperam envio. A tela usa isso para não esconder o
-  // exame que esta mesa lançou enquanto a planilha ainda não o recebeu.
-  function queuedIds() {
-    const ids = new Set();
+  // Os cadastros desta mesa que ainda esperam envio. A leitura devolve a lista da
+  // planilha sem eles, e uma tela que perde o exame recém-digitado faz o técnico
+  // cadastrar duas vezes. Só criação entra aqui: edição de linha que já está na
+  // lista é aplicada quando sobe, e exclusão não tem linha para segurar.
+  function queuedRecords() {
+    const out = [];
     loadQueue().forEach(item => {
-      const record = item && item.action && item.action.record;
-      if (record && record.id) ids.add(String(record.id));
+      const payload = item && item.action;
+      if (payload && payload.action === 'create' && payload.record && payload.record.id) {
+        out.push(toRecord(payload.record));
+      }
     });
-    return ids;
+    return out;
   }
 
   // Registros feitos neste computador antes de conectar a planilha sobem na primeira
@@ -331,6 +342,6 @@
     importRecords,
     harvestLocal,
     pendingCount,
-    queuedIds
+    queuedRecords
   };
 })();
