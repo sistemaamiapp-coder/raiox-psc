@@ -186,7 +186,7 @@ body {
 }
 .chip.is-empty { border-color: var(--border); background: transparent; color: var(--muted-2); }
 
-/* ---------- indicador do banco central ---------- */
+/* ---------- indicador da planilha central ---------- */
 .sync-chip {
   display: inline-flex;
   align-items: center;

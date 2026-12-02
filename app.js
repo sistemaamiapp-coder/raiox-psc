@@ -292,7 +292,7 @@
     const index = records.findIndex(item => item.id === record.id);
     // Sem inserção aqui de propósito: uma linha que não está na lista não é desta
     // tela. Inserir fantasma no espelho é gravação permanente depois, porque o
-    // harvestLocal manda para a planilha tudo que o espelho tem e o banco não tem.
+    // harvestLocal manda para a planilha tudo que o espelho tem e ela não tem.
     if (index < 0) return;
     records[index] = record;
     saveRecords();
@@ -944,7 +944,7 @@
         if (!ok) return;
         // Outra mesa pode ter excluído este registro enquanto a edição esperava
         // envio: a planilha recusou de vez e a linha saiu da fila. Recriar a linha
-        // aqui mostraria um registro que não existe no banco e a edição sumiria em
+        // aqui mostraria um registro que não existe na planilha e a edição sumiria em
         // silêncio no próximo voto.
         if (!records.some(item => item.id === next.id)) {
           closeModal();
