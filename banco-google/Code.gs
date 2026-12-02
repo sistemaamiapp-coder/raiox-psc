@@ -164,6 +164,15 @@ function removeExam_(body) {
     }
   }
   if (!removed) return { ok: false, error: 'exame_nao_encontrado' };
+
+  // Um exame apagado a mesa sai da linha mas nao pode sumir do mundo: a linha
+  // inteira vai para a Lixeira mostrando so o exame que foi retirado.
+  var snapshot = sheet.getRange(index, 1, 1, HEADERS.length).getValues()[0].slice();
+  snapshot[10] = removed.type;
+  snapshot[11] = 1;
+  snapshot[12] = JSON.stringify([removed]);
+  trashSheet_().appendRow(snapshot.concat([nowIso_(), String(body.device || 'remoto')]));
+
   record.exams = kept;
   var updated = writeRow_(sheet, index, recordFromRow_(sheet, index), record, body.device, false);
   return { ok: true, record: updated, removedExam: removed };
