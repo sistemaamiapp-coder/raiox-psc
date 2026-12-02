@@ -176,6 +176,10 @@
   }
 
   function markRemoteOffline(message) {
+    // A fase precisa sair de "carregando": a bolha mostra a fase antes da
+    // conexão, então uma máquina cuja primeira leitura falha ficaria para
+    // sempre em "Conectando à planilha" enquanto o fundo repete a tentativa.
+    remote.phase = 'sem-conexao';
     if (remote.on) {
       remote.on = false;
       toast(message, 'warn');
