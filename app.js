@@ -934,6 +934,16 @@
       commitRemote(() => window.RaioXSync.update(next)).then(ok => {
         $('#editSave', modal).disabled = false;
         if (!ok) return;
+        // Outra mesa pode ter excluído este registro enquanto a edição esperava
+        // envio: a planilha recusou de vez e a linha saiu da fila. Recriar a linha
+        // aqui mostraria um registro que não existe no banco e a edição sumiria em
+        // silêncio no próximo voto.
+        if (!records.some(item => item.id === next.id)) {
+          closeModal();
+          renderAll();
+          toast(`O registro #${seq} foi excluído por outro computador. A edição não foi aplicada.`, 'warn');
+          return;
+        }
         mergeRemoteRecord(next);
         closeModal();
         renderAll();
