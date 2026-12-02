@@ -64,7 +64,7 @@ function doPost(e) {
   try {
     if (action === 'list') return respond_(listAll_());
     if (action === 'create') return respond_(withLock_('raiox-seq', function () { return create_(body); }));
-    if (action === 'update') return respond_(update_(body));
+    if (action === 'update') return respond_(withLock_('raiox-seq', function () { return update_(body); }));
     if (action === 'delete') return respond_(remove_(body));
     if (action === 'delete-exam') return respond_(removeExam_(body));
     if (action === 'reset') return respond_(withLock_('raiox-seq', function () { return resetSequence_(body); }));
@@ -298,7 +298,7 @@ function blankRecord_(input) {
 function writeRow_(sheet, rowIndex, current, patch, device, isNew) {
   var merged = {
     id: patch.id || current.id || Utilities.getUuid(),
-    seq: patch.seq ? Number(patch.seq) : Number(current.seq || 0),
+    seq: Number(current.seq || patch.seq || 0),
     date: patch.date || current.date,
     time: patch.time || current.time,
     bam: patch.bam != null ? patch.bam : current.bam,
@@ -310,6 +310,14 @@ function writeRow_(sheet, rowIndex, current, patch, device, isNew) {
     createdAt: current.createdAt || nowIso_(),
     device: current.device || String(device || '')
   };
+
+  // Mudar a data para outro mes nao pode levar um numero que ja existe la: a
+  // numeracao e por mes, e a garantia do sistema e numero unico dentro do mes.
+  // So linha que ja tinha numero e reassentada; uma recuperacao de outro
+  // computador continua chegando com o numero que trouxe.
+  if (merged.seq && monthOf_(current.date) !== monthOf_(merged.date)) {
+    merged.seq = nextSequence_(monthOf_(merged.date));
+  }
 
   var list = Array.isArray(merged.exams) ? merged.exams : [];
   var names = [];
