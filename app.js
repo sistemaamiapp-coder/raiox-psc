@@ -246,7 +246,7 @@
 
   async function addRecord(draft) {
     if (!remoteReady()) {
-      const local = Object.assign({}, draft, { seq: nextSeqFor(monthOf(draft.date)) });
+      const local = Object.assign({}, draft, { id: draft.id || uid(), seq: nextSeqFor(monthOf(draft.date)) });
       records.push(local);
       bumpSeq(monthOf(local.date), local.seq);
       saveRecords();
@@ -1827,11 +1827,15 @@
     renderSyncChip();
   }
 
-  function setSyncChip(state, text) {
+  function setSyncChip(state, text, title) {
     const chip = $('#syncChip');
     if (!chip) return;
     chip.dataset.state = state;
     chip.innerHTML = `<span class="dot"></span><span>${esc(text)}</span>`;
+    if (title) {
+      chip.title = title;
+      return;
+    }
     const parts = [];
     if (remote.lastOk) {
       parts.push(`sincronizado ${new Date(remote.lastOk).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
@@ -1855,11 +1859,16 @@
   }
 
   function renderSyncChip() {
+    const state = remoteState();
     if (!remoteReady()) {
+      if (state && state.configured) {
+        setSyncChip('error', 'Endereço do banco inválido',
+          `Lido: ${state.configured}\nEsperado: https://script.google.com/macros/s/<codigo>/exec, com /a/<dominio>/ antes de /macros quando a conta é de empresa.`);
+        return;
+      }
       setSyncChip('off', 'Modo neste navegador');
       return;
     }
-    const state = remoteState();
     const pending = state.pending || window.RaioXSync.pendingCount();
     if (pending > 0 && remote.on) {
       setSyncChip('queue', `Planilha central · ${plural(pending, 'envio', 'envios')} pendente`);
@@ -2024,6 +2033,9 @@
       remote.phase = 'local';
       renderSyncChip();
       renderNextSeq();
+      if (window.RaioXSync && window.RaioXSync.sync.configured) {
+        toast('O endereço da planilha central não foi aceito. Passe o mouse na bolha no topo para ver o que foi lido.', 'warn');
+      }
     }
 
     setInterval(renderFormTime, 30000);

@@ -29,11 +29,16 @@
 
   const baked = (typeof RaioXConfig !== 'undefined' && RaioXConfig) || {};
   const API_URL = usableUrl(baked.sheetsUrl);
+  const CONFIGURED = String(baked.sheetsUrl || '').trim();
   const TOKEN = baked.token || '';
 
   const sync = {
     enabled: !!API_URL,
     url: API_URL,
+    // O que foi escrito no index.html, mesmo quando o formato não foi aceito.
+    // Sem isto, um link colado pela metade é igual a "ninguém ligou o banco":
+    // a tela diz "modo neste navegador" e ninguém desconfia do paste.
+    configured: CONFIGURED,
     lastSync: null,
     pending: 0,
     inflight: false,
