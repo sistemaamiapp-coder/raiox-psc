@@ -263,6 +263,10 @@
       saveRecords();
       return local;
     }
+    // Vai o draft, não o `local` de cima: o número da fila é reserva do servidor e um
+    // seq calculado aqui sobrescreveria o da planilha no reenvio. Quem chamar isto sem
+    // `id` no draft perde a linha na tela enquanto ela estiver na fila, porque
+    // `queuedRecords()` só mostra cadastro com id.
     let saved = null;
     try {
       saved = await window.RaioXSync.create(draft);
@@ -1909,9 +1913,9 @@
       // Endereços que abrem e respondem de fora do JSON do Apps Script (uma página
       // no lugar do script) não são falta de rede: com o rótulo de "sem conexão" o
       // técnico olha o cabo e o banco continua desligado. Um "/exec" que não existe
-      // NÃO cai aqui — o Google responde sem liberar a leitura cross-origin (a sonda
-      // local vê 404, a do peer vê 302; o que decide é a falta do cabeçalho, não o
-      // código), e o navegador chama isso de "Failed to fetch" (host real, 2026-12-02).
+      // NÃO cai aqui — o Google responde sem liberar a leitura cross-origin (medido
+      // 404 text/html sem o cabeçalho, e o que decide o ramo é justamente a falta
+      // dele, não o código devolvido), e o navegador chama isso de "Failed to fetch".
       if (remote.kind === 'implantacao') {
         setSyncChip('error', 'Endereço não respondeu como planilha',
           `O endereço abriu e respondeu, mas não é o script da planilha: costuma ser o link do editor (script.google.com/d/…) ou o /exec de outro script. Copie a URL da tela Implantar > Gerenciar implantações, que termina em /exec.\nÚltima falha: ${remote.error || 'sem resposta'}`);

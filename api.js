@@ -90,8 +90,8 @@
       // respondendo. Não é cabo solto, e chamar de "sem conexão" manda o técnico
       // olhar a rede em vez da tela "Implantar". Só chega aqui o que o navegador
       // consegue ler: um "/exec" inexistente e a tela de login do Google chegam sem
-      // Access-Control-Allow-Origin — a sonda local vê 404, a do peer vê 302, o status
-      // diverge e não importa — e caem no ramo de rede logo abaixo.
+      // Access-Control-Allow-Origin (medido no host real pelos dois lados: 404,
+      // text/html, nenhum cabeçalho access-control) e caem no ramo de rede logo abaixo.
       const errado = new Error(response.ok ? 'resposta inválida da planilha' : `erro ${response.status} da planilha`);
       errado.kind = 'implantacao';
       throw errado;
