@@ -89,8 +89,9 @@
       // Corpo que não é JSON: o endereço abriu e pôde ser lido, mas não é um script
       // respondendo. Não é cabo solto, e chamar de "sem conexão" manda o técnico
       // olhar a rede em vez da tela "Implantar". Só chega aqui o que o navegador
-      // consegue ler: os 404 e telas de login do Google vêm sem liberar leitura
-      // cross-origin e caem no ramo de rede logo abaixo.
+      // consegue ler: um "/exec" inexistente e a tela de login do Google chegam sem
+      // Access-Control-Allow-Origin — a sonda local vê 404, a do peer vê 302, o status
+      // diverge e não importa — e caem no ramo de rede logo abaixo.
       const errado = new Error(response.ok ? 'resposta inválida da planilha' : `erro ${response.status} da planilha`);
       errado.kind = 'implantacao';
       throw errado;

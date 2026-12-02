@@ -1909,8 +1909,9 @@
       // Endereços que abrem e respondem de fora do JSON do Apps Script (uma página
       // no lugar do script) não são falta de rede: com o rótulo de "sem conexão" o
       // técnico olha o cabo e o banco continua desligado. Um "/exec" que não existe
-      // NÃO cai aqui — o Google responde 404 sem liberar a leitura cross-origin, e o
-      // navegador chama isso de "Failed to fetch" (medido no host real em 2026-12-02).
+      // NÃO cai aqui — o Google responde sem liberar a leitura cross-origin (a sonda
+      // local vê 404, a do peer vê 302; o que decide é a falta do cabeçalho, não o
+      // código), e o navegador chama isso de "Failed to fetch" (host real, 2026-12-02).
       if (remote.kind === 'implantacao') {
         setSyncChip('error', 'Endereço não respondeu como planilha',
           `O endereço abriu e respondeu, mas não é o script da planilha: costuma ser o link do editor (script.google.com/d/…) ou o /exec de outro script. Copie a URL da tela Implantar > Gerenciar implantações, que termina em /exec.\nÚltima falha: ${remote.error || 'sem resposta'}`);
