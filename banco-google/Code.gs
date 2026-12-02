@@ -1,7 +1,8 @@
 /**
  * Raio-X PSC - Banco de dados na planilha Google
  * Copie este arquivo inteiro para Extensions > Apps Script da planilha,
- * salve e publique como App da Web.
+ * troque o valor de CONFIG.TOKEN pela mesma chave que esta no index.html do
+ * sistema, salve e publique como App da Web.
  *
  * A planilha passa a ser a fonte de verdade: qualquer computador que
  * abrir o sistema le e escreve nestas abas, entao apagar os dados de um
@@ -9,7 +10,11 @@
  */
 
 var CONFIG = {
-  TOKEN: '8125807b378f4d8ab2f0fd73269c4a198d66713a',  // igual ao token do index.html
+  // Placeholder de proposito: este repo e publico, e uma segunda copia da chave aqui
+  // fica permanente no historico do git mesmo depois de trocar o valor. O index.html
+  // carrega o valor de verdade porque e a pagina que manda a chave no pedido; se esta
+  // linha nao for preenchida, a bolha do sistema diz "Chave da planilha nao bate".
+  TOKEN: '<COLE_AQUI_A_CHAVE_DO_INDEX_HTML>',
   SHEET_RECORDS: 'Exames',            // aba com os registros
   SHEET_TRASH: 'Lixeira',             // aba com o que foi excluido
   SHEET_CONFIG: 'Config',             // contadores e estado
