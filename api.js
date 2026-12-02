@@ -15,7 +15,10 @@
   const POLL_EVERY_MS = 30000;
 
   // https://script.google.com/macros/s/<ID>/exec  (novo) ou /macros/<ID>/exec (legado)
-  const APPS_SCRIPT = /^https?:\/\/script\.google\.com\/macros\/(?:s\/)?[\w-]+\/exec$/;
+  // Conta de empresa (Google Workspace) escreve o mesmo link com /a/<dominio>/ no
+  // meio. Sem aceitar essa forma, o tecnico cola o endereco certo e o sistema fica
+  // silenciosamente salvando sozinho, sem avisar que o banco nao foi ligado.
+  const APPS_SCRIPT = /^https?:\/\/script\.google\.com\/(?:a\/[^/?#\s]+\/)?macros\/(?:s\/)?[\w-]+\/exec$/;
   const LOCAL_TEST = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/[\w./-]*exec$/;
 
   function usableUrl(value) {
