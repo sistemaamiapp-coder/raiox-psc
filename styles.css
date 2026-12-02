@@ -204,7 +204,6 @@ body {
   text-transform: uppercase;
   color: var(--muted);
   white-space: nowrap;
-  cursor: pointer;
   align-self: flex-start;
 }
 .sync-chip:hover { border-color: var(--cyan-line); color: #a9f8ff; }

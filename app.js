@@ -553,7 +553,7 @@
     if (!el) return;
     if (!remoteReady()) {
       el.textContent = `#${nextSeqFor(month)}`;
-      el.parentElement.title = 'Número contado apenas neste computador. Clique na bolha de sincronização para conectar a planilha central.';
+      el.parentElement.title = 'Número contado apenas neste computador';
       return;
     }
     if (!remote.on) {
@@ -1825,7 +1825,7 @@
     }
     if (remote.error) parts.push(`última falha: ${remote.error}`);
     if (state === 'off') {
-      chip.title = 'Os exames ficam salvos apenas neste computador. Clique para conectar a planilha central.';
+      chip.title = 'Os exames ficam salvos apenas neste computador. Avise a administração para religar a planilha central.';
       return;
     }
     chip.title = parts.length ? parts.join(' · ') : 'Verificando a conexão com a planilha central';
@@ -1839,56 +1839,6 @@
     if (seconds < 3300) return `há ${Math.round(seconds / 60)} min`;
     if (seconds < 7200) return 'há 1 h';
     return `há ${Math.round(seconds / 3600)} h`;
-  }
-
-  function openConnectionModal() {
-    const state = remoteState();
-    const currentUrl = (state && state.url && state.enabled) ? state.url : '';
-    openModal(`
-      <div class="modal-backdrop">
-        <div class="modal" role="dialog" aria-modal="true">
-          <div class="modal-head">
-            <div>
-              <p class="eyebrow accent">Banco central</p>
-              <h3>Conectar à planilha</h3>
-            </div>
-            <button type="button" class="icon-btn" data-close aria-label="Fechar">${ICONS.x}</button>
-          </div>
-          <p class="modal-text">Cole aqui o endereço que o Google Apps Script mostra em <strong>Implantar &gt; App da Web</strong> (termina em <code>/exec</code>). Este computador passa a gravar e ler os exames na planilha, junto com os demais.</p>
-          <div class="field">
-            <label for="connUrl">Endereço da planilha</label>
-            <input id="connUrl" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" value="${esc(currentUrl)}">
-          </div>
-          <div class="field">
-            <label for="connToken">Chave do sistema</label>
-            <input id="connToken" type="text" placeholder="psc-raiox-2026" value="${esc(defaultToken())}">
-          </div>
-          <div class="modal-actions">
-            <button type="button" class="btn btn-outline" id="connForget" title="Este computador volta a salvar só nele mesmo; os demais continuam na planilha.">Desconectar</button>
-            <button type="button" class="btn btn-primary" id="connSave">Conectar</button>
-          </div>
-        </div>
-      </div>
-    `);
-    const modal = $('#modalRoot .modal');
-    $('#connSave', modal).addEventListener('click', () => {
-      const result = window.RaioXSync.setConnection($('#connUrl', modal).value, $('#connToken', modal).value);
-      if (!result.ok) {
-        $('#connUrl', modal).classList.add('invalid');
-        toast(result.error, 'warn');
-        return;
-      }
-      toast('Conectando à planilha...');
-      location.reload();
-    });
-    $('#connForget', modal).addEventListener('click', () => {
-      window.RaioXSync.clearConnection();
-      location.reload();
-    });
-  }
-
-  function defaultToken() {
-    return (typeof RaioXConfig !== 'undefined' && RaioXConfig.token) || 'psc-raiox-2026';
   }
 
   function renderSyncChip() {
@@ -2019,8 +1969,6 @@
     });
 
     window.addEventListener('raiox:sync-state', renderSyncChip);
-    const chip = $('#syncChip');
-    if (chip) chip.addEventListener('click', openConnectionModal);
     window.addEventListener('focus', () => {
       if (remote.on) loadRemote({ silent: true });
     });
@@ -2059,9 +2007,6 @@
       }).then(result => {
         if (!result.ok) renderAll();
       });
-      setInterval(() => {
-        if (document.visibilityState === 'visible') loadRemote({ silent: true });
-      }, 180000);
     } else {
       remote.phase = 'local';
       renderSyncChip();

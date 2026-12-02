@@ -54,7 +54,7 @@ function doPost(e) {
     if (action === 'update') return respond_(update_(body));
     if (action === 'delete') return respond_(remove_(body));
     if (action === 'delete-exam') return respond_(removeExam_(body));
-    if (action === 'reset') return respond_(resetSequence_(body));
+    if (action === 'reset') return respond_(withLock_('raiox-seq', function () { return resetSequence_(body); }));
     if (action === 'import') return respond_(importBulk_(body));
     return respond_({ ok: false, error: 'acao_desconhecida' }, 400);
   } catch (err) {
@@ -191,7 +191,7 @@ function importBulk_(body) {
       var sheet = recordsSheet_();
       if (findRowIndex_(sheet, String(draft.id || '')) > 0) { skipped++; continue; }
       var month = monthOf_(draft.date);
-      var seq = draft.seq ? Number(draft.seq) : nextSequence_(month);
+      var seq = keepSeq_(month, draft.seq);
       writeRow_(sheet, sheet.getLastRow() + 1, blankRecord_(draft), Object.assign({}, draft, {
         id: draft.id || Utilities.getUuid(),
         seq: seq
@@ -204,6 +204,17 @@ function importBulk_(body) {
 }
 
 /* ----------------__ NUMERACAO ----------------*/
+
+/**
+ * Na recuperacao, o numero que vem de outro computador so e aceito se
+ * estiver livre no mes: um resgate nunca renumera nem repete um exame
+ * que ja foi lancarado na planilha.
+ */
+function keepSeq_(month, wanted) {
+  var n = Number(wanted);
+  if (!isFinite(n) || n < 1) return nextSequence_(month);
+  return usedSequences_(month).has(n) ? nextSequence_(month) : n;
+}
 
 /**
  * Proximo numero do mes: reaproveita o menor numero livre a partir de 1
@@ -289,15 +300,15 @@ function writeRow_(sheet, rowIndex, current, patch, device, isNew) {
     merged.time,
     shiftDate_(merged.date, merged.time),
     monthOf_(merged.date),
-    merged.patient,
+    textSafe_(merged.patient),
     textSafe_(merged.bam),
     merged.patientType === 'internado' ? 'Internado' : 'Emergencia',
-    merged.technician,
-    names.join(', '),
+    textSafe_(merged.technician),
+    textSafe_(names.join(', ')),
     list.length,
     JSON.stringify(list),
-    merged.notes,
-    String(device || merged.device),
+    textSafe_(merged.notes),
+    textSafe_(String(device || merged.device)),
     merged.createdAt,
     isNew ? merged.createdAt : nowIso_()
   ];

@@ -12,8 +12,7 @@
   const RECORDS_KEY = 'raiox.records.v1';
   const QUEUE_KEY = 'raiox.syncqueue.v1';
   const DEVICE_KEY = 'raiox.device.v1';
-  const CONN_KEY = 'raiox.connection.v1';
-  const POLL_EVERY_MS = 90000;
+  const POLL_EVERY_MS = 30000;
 
   // https://script.google.com/macros/s/<ID>/exec  (novo) ou /macros/<ID>/exec (legado)
   const APPS_SCRIPT = /^https?:\/\/script\.google\.com\/macros\/(?:s\/)?[\w-]+\/exec$/;
@@ -25,20 +24,9 @@
     return APPS_SCRIPT.test(url) || LOCAL_TEST.test(url) ? url : '';
   }
 
-  function storedConnection() {
-    try {
-      const raw = localStorage.getItem(CONN_KEY);
-      const parsed = raw ? JSON.parse(raw) : null;
-      const url = parsed && usableUrl(parsed.url);
-      if (url) return { url: url, token: String(parsed.token || '') };
-    } catch (err) { /* ignora */ }
-    return null;
-  }
-
   const baked = (typeof RaioXConfig !== 'undefined' && RaioXConfig) || {};
-  const saved = storedConnection();
-  const API_URL = (saved && saved.url) || usableUrl(baked.sheetsUrl);
-  const TOKEN = (saved && saved.token) || baked.token || '';
+  const API_URL = usableUrl(baked.sheetsUrl);
+  const TOKEN = baked.token || '';
 
   const sync = {
     enabled: !!API_URL,
@@ -48,17 +36,6 @@
     inflight: false,
     device: 'Computador'
   };
-
-  function setConnection(url, token) {
-    const clean = usableUrl(url);
-    if (!clean) return { ok: false, error: 'endereço inválido: copie o link do Apps Script que termina em /exec' };
-    localStorage.setItem(CONN_KEY, JSON.stringify({ url: clean, token: String(token || '').trim() }));
-    return { ok: true };
-  }
-
-  function clearConnection() {
-    localStorage.removeItem(CONN_KEY);
-  }
 
   function loadDevice() {
     try {
@@ -279,8 +256,10 @@
 
   function start() {
     if (!sync.enabled) return;
+    // A tela do plantao fica atras de outra janela ou em segundo monitor, e ai o
+    // navegador marca a pagina como oculta. Parar de ler deixava essa tela parada
+    // no tempo; ela continua acompanhando no ritmo que o navegador permite.
     const poll = () => {
-      if (document.visibilityState === 'hidden') return;
       flush().then(sent => {
         refresh({ background: true }).then(result => {
           if (!result.ok) return;
@@ -298,8 +277,6 @@
 
   window.RaioXSync = {
     sync,
-    setConnection,
-    clearConnection,
     refresh,
     start,
     flush,
